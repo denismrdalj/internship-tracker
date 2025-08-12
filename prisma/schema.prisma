@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String                 @id @default(cuid())
+  name         String
+  email        String                 @unique
+  hashedPw     String
+  role         Role                   @default(STUDENT)
+  // relations
+  internships  InternshipEnrollment[]
+  tasksCreated Task[]                 @relation("TasksCreatedByManager")
+  submissions  Submission[]
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Internship        Internship[]
+  TaskAssignee      TaskAssignee[]
+  ProjectAssignment ProjectAssignment[]
+}
+
+enum Role {
+  STUDENT
+  MANAGER
+  ADMIN
+}
+
+enum Progress {
+  DONE
+  STUCK
+  IN_PROGRESS
+}
+
+enum EnrollmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Status {
+  PENDING
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum AssignmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Internship {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  startDate   DateTime
+  endDate     DateTime
+  manager     User     @relation(fields: [managerId], references: [id])
+  managerId   String
+
+  isOpen Boolean @default(true)
+
+  enrollments InternshipEnrollment[]
+
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model InternshipEnrollment {
+  id           String           @id @default(cuid())
+  internship   Internship       @relation(fields: [internshipId], references: [id])
+  internshipId String
+  student      User             @relation(fields: [studentId], references: [id])
+  studentId    String
+  status       EnrollmentStatus @default(PENDING)
+  createdAt    DateTime         @default(now())
+
+  @@unique([internshipId, studentId])
+}
+
+model Project {
+  id           String     @id @default(cuid())
+  title        String
+  description  String
+  internship   Internship @relation(fields: [internshipId], references: [id])
+  internshipId String
+
+  assignments ProjectAssignment[]
+  tasks       Task[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model ProjectAssignment {
+  id        String           @id @default(cuid())
+  project   Project          @relation(fields: [projectId], references: [id])
+  projectId String
+  student   User             @relation(fields: [studentId], references: [id])
+  studentId String
+  status    AssignmentStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  @@unique([projectId, studentId])
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  dueAt       DateTime
+  project     Project  @relation(fields: [projectId], references: [id])
+  projectId   String
+
+  createdBy   User   @relation("TasksCreatedByManager", fields: [createdById], references: [id])
+  createdById String
+
+  assignees   TaskAssignee[]
+  submissions Submission[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model TaskAssignee {
+  id        String @id @default(cuid())
+  task      Task   @relation(fields: [taskId], references: [id])
+  taskId    String
+  student   User   @relation(fields: [studentId], references: [id])
+  studentId String
+
+  @@unique([taskId, studentId])
+}
+
+model Submission {
+  id        String @id @default(cuid())
+  task      Task   @relation(fields: [taskId], references: [id])
+  taskId    String
+  student   User   @relation(fields: [studentId], references: [id])
+  studentId String
+
+  status Status @default(PENDING)
+
+  workDone String?
+  problems String?
+  progress Progress @default(IN_PROGRESS)
+
+  reportUrl String?
+  reportTxt String?
+  feedback  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([taskId, studentId])
+}
